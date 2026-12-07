@@ -1,0 +1,5 @@
+# Scripts exécutés dans les conteneurs Linux : toujours en LF
+*.sh text eol=lf
+*.js text eol=lf
+*.yml text eol=lf
+config.env text eol=lf

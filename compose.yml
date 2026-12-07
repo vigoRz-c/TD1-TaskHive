@@ -1,33 +1,196 @@
 name: taskhive
 
+# ====================================================================
+#  TaskHive - partie II : cluster MongoDB répliqué et shardé
+#
+#   cfg1, cfg2, cfg3   serveurs de configuration  (replica set cfgRS,    port 27019)
+#   s1a, s1b, s1c      shard 1                    (replica set shard1RS, port 27018)
+#   s2a, s2b, s2c      shard 2                    (replica set shard2RS, port 27018)
+#   mongos1, mongos2   routeurs : seuls points d'entrée de l'application (port 27017)
+#   mongo-keyfile      (usage unique) génère la clé d'authentification interne
+#   mongo-init         (usage unique) ajoute les shards, sharde les collections
+#   app                application Node.js (port 3000)
+#
+#  Tout est automatique : docker compose up -d --build
+# ====================================================================
+
+x-mongo: &mongo
+  image: mongo:8.0
+  env_file: config.env
+  user: "999:999"                  # utilisateur mongodb de l'image, jamais root
+  restart: unless-stopped
+  networks: [backend]
+
+# Nœud mongod (config server ou shard). Le script lance mongod et, sur le
+# 1er nœud de chaque replica set, initialise le replica set.
+x-mongod: &mongod
+  <<: *mongo
+  entrypoint: ["bash", "/scripts/node-entrypoint.sh"]
+  depends_on:
+    mongo-keyfile:
+      condition: service_completed_successfully
+  # Sain = authentification possible ET nœud Primary ou Secondary
+  healthcheck:
+    test: ["CMD-SHELL", "mongosh --port $$MONGO_PORT --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'const h = db.hello(); quit(h.isWritablePrimary || h.secondary ? 0 : 1)' >/dev/null 2>&1"]
+    interval: 5s
+    timeout: 10s
+    retries: 60
+    start_period: 20s
+
+x-cfg-cmd: &cfg-cmd ["--configsvr", "--replSet", "cfgRS", "--keyFile", "/keys/keyfile", "--bind_ip_all", "--dbpath", "/data/db", "--wiredTigerCacheSizeGB", "0.25"]
+x-shard1-cmd: &shard1-cmd ["--shardsvr", "--replSet", "shard1RS", "--keyFile", "/keys/keyfile", "--bind_ip_all", "--dbpath", "/data/db", "--wiredTigerCacheSizeGB", "0.25"]
+x-shard2-cmd: &shard2-cmd ["--shardsvr", "--replSet", "shard2RS", "--keyFile", "/keys/keyfile", "--bind_ip_all", "--dbpath", "/data/db", "--wiredTigerCacheSizeGB", "0.25"]
+
+x-mongos: &mongos
+  <<: *mongo
+  entrypoint: ["mongos"]
+  command: ["--configdb", "cfgRS/cfg1:27019,cfg2:27019,cfg3:27019", "--keyFile", "/keys/keyfile", "--bind_ip_all", "--port", "27017"]
+  environment:
+    MONGO_PORT: "27017"
+  depends_on:
+    cfg1: { condition: service_healthy }
+    cfg2: { condition: service_healthy }
+    cfg3: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)' >/dev/null 2>&1"]
+    interval: 5s
+    timeout: 10s
+    retries: 60
+    start_period: 10s
+
 services:
-  mongo:
+  # ---------- Clé partagée entre les membres du cluster ----------
+  mongo-keyfile:
     image: mongo:8.0
-    restart: unless-stopped
-    env_file: config.env          # MONGO_INITDB_ROOT_USERNAME / PASSWORD
+    user: "0:0"
+    network_mode: none
+    restart: "no"
     volumes:
-      - mongo-data:/data/db
+      - mongo-keyfile:/keys
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        if [ ! -s /keys/keyfile ]; then
+          head -c 756 /dev/urandom | base64 -w0 > /keys/keyfile
+          echo "[keyfile] clé interne générée"
+        fi
+        chown 999:999 /keys/keyfile && chmod 400 /keys/keyfile
+
+  # ---------- Serveurs de configuration : replica set cfgRS ----------
+  cfg1:
+    <<: *mongod
+    command: *cfg-cmd
+    environment: { MONGO_PORT: "27019", RS_NAME: cfgRS, RS_CONFIGSVR: "true", RS_INIT: "true", RS_SELF: "cfg1:27019", RS_MEMBERS: "cfg1:27019,cfg2:27019,cfg3:27019" }
+    volumes: [cfg1-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+  cfg2:
+    <<: *mongod
+    command: *cfg-cmd
+    environment: { MONGO_PORT: "27019", RS_NAME: cfgRS }
+    volumes: [cfg2-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+  cfg3:
+    <<: *mongod
+    command: *cfg-cmd
+    environment: { MONGO_PORT: "27019", RS_NAME: cfgRS }
+    volumes: [cfg3-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+
+  # ---------- Shard 1 : replica set shard1RS ----------
+  s1a:
+    <<: *mongod
+    command: *shard1-cmd
+    environment: { MONGO_PORT: "27018", RS_NAME: shard1RS, RS_INIT: "true", RS_SELF: "s1a:27018", RS_MEMBERS: "s1a:27018,s1b:27018,s1c:27018" }
+    volumes: [s1a-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+  s1b:
+    <<: *mongod
+    command: *shard1-cmd
+    environment: { MONGO_PORT: "27018", RS_NAME: shard1RS }
+    volumes: [s1b-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+  s1c:
+    <<: *mongod
+    command: *shard1-cmd
+    environment: { MONGO_PORT: "27018", RS_NAME: shard1RS }
+    volumes: [s1c-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+
+  # ---------- Shard 2 : replica set shard2RS ----------
+  s2a:
+    <<: *mongod
+    command: *shard2-cmd
+    environment: { MONGO_PORT: "27018", RS_NAME: shard2RS, RS_INIT: "true", RS_SELF: "s2a:27018", RS_MEMBERS: "s2a:27018,s2b:27018,s2c:27018" }
+    volumes: [s2a-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+  s2b:
+    <<: *mongod
+    command: *shard2-cmd
+    environment: { MONGO_PORT: "27018", RS_NAME: shard2RS }
+    volumes: [s2b-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+  s2c:
+    <<: *mongod
+    command: *shard2-cmd
+    environment: { MONGO_PORT: "27018", RS_NAME: shard2RS }
+    volumes: [s2c-data:/data/db, mongo-keyfile:/keys:ro, ./mongo:/scripts:ro]
+
+  # ---------- Routeurs mongos ----------
+  mongos1:
+    <<: *mongos
+    volumes: [mongo-keyfile:/keys:ro]
+    networks: [backend, frontend]
     ports:
       - "127.0.0.1:27017:27017"   # accès local uniquement (MongoDB Compass / mongosh)
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
+  mongos2:
+    <<: *mongos
+    volumes: [mongo-keyfile:/keys:ro]
 
+  # ---------- Configuration du cluster (usage unique) ----------
+  mongo-init:
+    image: mongo:8.0
+    env_file: config.env
+    restart: "no"
+    networks: [backend]
+    environment:
+      SHARDS: "shard1RS/s1a:27018,s1b:27018,s1c:27018;shard2RS/s2a:27018,s2b:27018,s2c:27018"
+    volumes: [./mongo:/scripts:ro]
+    entrypoint: ["bash", "-c"]
+    command:
+      - >-
+        mongosh "mongodb://mongos1:27017/admin" --quiet
+        -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin
+        /scripts/init-cluster.js
+    depends_on:
+      mongos1: { condition: service_healthy }
+      s1a: { condition: service_healthy }
+      s1b: { condition: service_healthy }
+      s1c: { condition: service_healthy }
+      s2a: { condition: service_healthy }
+      s2b: { condition: service_healthy }
+      s2c: { condition: service_healthy }
+
+  # ---------- Application ----------
   app:
     build: .
-    image: taskhive-app:1.0.0
+    image: taskhive-app:2.0.0
     restart: unless-stopped
-    env_file: config.env          # MONGO_URI, JWT_SECRET, ... : aucune valeur codée en dur
+    env_file: config.env          # MONGO_URI (les deux mongos), JWT_SECRET, ... : aucune valeur codée en dur
+    networks: [frontend, backend]
     ports:
       - "3000:3000"
     depends_on:
-      mongo:
-        condition: service_healthy
+      mongo-init: { condition: service_completed_successfully }
+      mongos1: { condition: service_healthy }
+      mongos2: { condition: service_healthy }
     security_opt:
       - no-new-privileges:true
 
+networks:
+  frontend: {}                    # navigateur -> app, poste local -> mongos1
+  backend:
+    internal: true                # trafic MongoDB : aucun accès à Internet
+
 volumes:
-  mongo-data:
+  mongo-keyfile:
+  cfg1-data:
+  cfg2-data:
+  cfg3-data:
+  s1a-data:
+  s1b-data:
+  s1c-data:
+  s2a-data:
+  s2b-data:
+  s2c-data:
