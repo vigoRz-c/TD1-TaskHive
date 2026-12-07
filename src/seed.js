@@ -89,7 +89,61 @@ const DEMO = [
   },
 ];
 
-async function seedDemo(db) {
+/**
+ * Entreprises supplémentaires générées (partie II) : avec seulement deux
+ * entreprises, la clé de sharding companyId ne donnerait que deux valeurs et
+ * la répartition entre les shards ne serait pas visible. Les noms sont
+ * construits de façon déterministe : même jeu de données à chaque démarrage.
+ */
+const GEN_PREFIXES = ['Atelier', 'Studio', 'Groupe', 'Agence', 'Maison', 'Collectif'];
+const GEN_SUFFIXES = ['Nova', 'Horizon', 'Boréal', 'Cobalt', 'Azur', 'Lumen', 'Orion', 'Vertex', 'Quartz', 'Sirius'];
+const GEN_FIRST = ['Emma', 'Hugo', 'Chloé', 'Lucas', 'Inès', 'Jules', 'Manon', 'Adam', 'Lina', 'Noah', 'Sarah', 'Tom'];
+const GEN_LAST = ['Martin', 'Bernard', 'Dubois', 'Durand', 'Moreau', 'Laurent', 'Simon', 'Michel', 'Garnier', 'Faure'];
+const GEN_PROJECTS = [
+  ['Site e-commerce', '#4f46e5'], ['Migration cloud', '#059669'], ['Application interne', '#dc2626'],
+  ['Campagne marketing', '#f59e0b'], ['Refonte du SI', '#0891b2'],
+];
+const GEN_TASKS = [
+  'Recueillir les besoins', 'Rédiger les spécifications', 'Maquettes', 'Mettre en place la base de données',
+  'Développer l\'API', 'Écrire les tests', 'Recette utilisateur', 'Mise en production',
+];
+const STATUSES = ['todo', 'in_progress', 'review', 'done'];
+const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
+const ROLES = ['admin', 'manager', 'member', 'member'];
+const JOBS = ['CEO', 'Chef de projet', 'Développeur', 'Développeuse'];
+
+function slugify(text) {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function generatedCompanies(count) {
+  const list = [];
+  for (let i = 0; i < count; i += 1) {
+    const name = `${GEN_PREFIXES[i % GEN_PREFIXES.length]} ${GEN_SUFFIXES[Math.floor(i / GEN_PREFIXES.length) % GEN_SUFFIXES.length]}`
+      + (i >= GEN_PREFIXES.length * GEN_SUFFIXES.length ? ` ${Math.floor(i / (GEN_PREFIXES.length * GEN_SUFFIXES.length)) + 1}` : '');
+    const slug = slugify(name);
+    const users = ROLES.map((role, u) => {
+      const firstName = GEN_FIRST[(i * 3 + u) % GEN_FIRST.length];
+      const lastName = GEN_LAST[(i + u * 7) % GEN_LAST.length];
+      return { key: `u${u}`, firstName, lastName, email: `${slugify(firstName)}.${slugify(lastName)}@${slug}.test`, role, jobTitle: JOBS[u] };
+    });
+    const projects = [0, 1].map((p) => {
+      const [pname, color] = GEN_PROJECTS[(i + p * 2) % GEN_PROJECTS.length];
+      return {
+        name: pname, description: `Projet de démonstration de ${name}.`, color,
+        members: users.map((u) => u.key),
+        tasks: GEN_TASKS.map((title, t) => ({
+          title, status: STATUSES[(t + i + p) % STATUSES.length], priority: PRIORITIES[(t * 3 + i) % PRIORITIES.length],
+          assignee: users[(t + p) % users.length].key, tags: [], due: (t % 3 === 0) ? null : t * 3,
+        })),
+      };
+    });
+    list.push({ company: { name, slug }, users, projects });
+  }
+  return list;
+}
+
+async function seedDemo(db, { extraCompanies = 0 } = {}) {
   if ((await db.collection('companies').countDocuments()) > 0) {
     console.log('[seed] base non vide : jeu de démonstration ignoré');
     return;
@@ -98,7 +152,7 @@ async function seedDemo(db) {
   const now = new Date();
   const day = 24 * 60 * 60 * 1000;
 
-  for (const entry of DEMO) {
+  for (const entry of [...DEMO, ...generatedCompanies(extraCompanies)]) {
     const { insertedId: companyId } = await db.collection('companies').insertOne({
       ...entry.company, plan: 'pro', createdAt: now, updatedAt: now,
     });
@@ -133,7 +187,7 @@ async function seedDemo(db) {
       });
     }
   }
-  console.log(`[seed] jeu de démonstration créé (entreprises : kodexa, fumosolution — mot de passe : ${DEMO_PASSWORD})`);
+  console.log(`[seed] jeu de démonstration créé (entreprises : kodexa, fumosolution + ${extraCompanies} générées — mot de passe : ${DEMO_PASSWORD})`);
 }
 
 module.exports = { seedDemo, DEMO_PASSWORD };

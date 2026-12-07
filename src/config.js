@@ -36,6 +36,8 @@ const config = {
     expiresIn: process.env.JWT_EXPIRES_IN || '8h',
   },
   seedDemo: (process.env.SEED_DEMO || 'false').toLowerCase() === 'true',
+  // Entreprises générées en plus de kodexa et fumosolution (répartition visible entre les shards)
+  seedExtraCompanies: int('SEED_EXTRA_COMPANIES', 0),
   // Administrateur de la plateforme (facultatif : désactivé si l'une des deux valeurs manque)
   superAdmin: {
     email: (process.env.SUPERADMIN_EMAIL || '').trim().toLowerCase() || null,

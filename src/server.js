@@ -49,7 +49,7 @@ app.use(errorHandler);
 
 async function start() {
   await connect();
-  if (config.seedDemo) await seedDemo(getDb());
+  if (config.seedDemo) await seedDemo(getDb(), { extraCompanies: config.seedExtraCompanies });
   const server = app.listen(config.port, () => {
     console.log(`[app] TaskHive écoute sur le port ${config.port}`);
   });
