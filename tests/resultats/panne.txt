@@ -1,0 +1,37 @@
+##### Test de panne : arrêt brutal du Primary du shard de kodexa #####
+kodexa est stocké sur shard2RS ; Primary actuel : s2c:27018 (conteneur s2c)
+projet testé : 6b16f1dd7a8cda5b37326159
+18:54:03.129 PANNE : docker compose kill s2c (arrêt brutal, SIGKILL)
+18:54:10.277 nouveau Primary de shard2RS : s2b:27018 (environ 7 s après la panne)
+
+--- trafic applicatif (extrait autour de la panne) ---
+18:53:58.504 requête 1  écriture=201 (138 ms)  lecture=200 (125 ms)
+18:53:59.554 requête 2  écriture=201 (151 ms)  lecture=200 (136 ms)
+18:54:00.685 requête 3  écriture=201 (167 ms)  lecture=200 (183 ms)
+18:54:01.766 requête 4  écriture=201 (179 ms)  lecture=200 (142 ms)
+18:54:02.989 requête 5  écriture=201 (218 ms)  lecture=200 (177 ms)
+18:54:24.154 requête 6  écriture=201 (20221 ms)  lecture=200 (183 ms)
+18:54:25.170 requête 7  écriture=201 (137 ms)  lecture=200 (146 ms)
+18:54:26.296 requête 8  écriture=201 (170 ms)  lecture=200 (168 ms)
+18:54:27.308 requête 9  écriture=201 (151 ms)  lecture=200 (147 ms)
+18:54:28.408 requête 10  écriture=201 (156 ms)  lecture=200 (207 ms)
+18:54:29.502 requête 11  écriture=201 (176 ms)  lecture=200 (170 ms)
+18:54:30.509 requête 12  écriture=201 (149 ms)  lecture=200 (124 ms)
+18:54:31.675 requête 13  écriture=201 (223 ms)  lecture=200 (173 ms)
+18:54:32.715 requête 14  écriture=201 (135 ms)  lecture=200 (140 ms)
+18:54:33.722 requête 15  écriture=201 (146 ms)  lecture=200 (136 ms)
+18:54:34.827 requête 16  écriture=201 (199 ms)  lecture=200 (130 ms)
+18:54:35.872 requête 17  écriture=201 (140 ms)  lecture=200 (127 ms)
+18:54:36.963 requête 18  écriture=201 (161 ms)  lecture=200 (167 ms)
+18:54:37.999 requête 19  écriture=201 (158 ms)  lecture=200 (129 ms)
+--- bilan : 19 requêtes, écritures réussies 19/19, lectures réussies 19/19 ---
+
+18:54:38.924 redémarrage de s2c
+état de shard2RS après le retour de s2c :
+  s2a:27018    SECONDARY
+  s2b:27018    PRIMARY
+  s2c:27018    SECONDARY
+tâches créées pendant le test : 19 via mongos, 19 sur s2c:27018 (rattrapage terminé : true)
+nettoyage : 19 tâches de test supprimées
+l'application n'a pas été redémarrée : redémarrages=0, démarrée le 2026-12-07T17:50:18.980249341Z
+santé de l'application : {"status":"ok"}

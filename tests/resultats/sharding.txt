@@ -1,0 +1,25 @@
+##### Test de sharding #####
+=== 1. Shards du cluster ===
+  shard1RS  shard1RS/s1a:27018,s1b:27018,s1c:27018
+  shard2RS  shard2RS/s2a:27018,s2b:27018,s2c:27018
+
+=== 2. Clé de sharding et chunks par shard ===
+  users       clé {"companyId":"hashed"}  chunks : shard1RS=1, shard2RS=1
+  projects    clé {"companyId":"hashed"}  chunks : shard1RS=1, shard2RS=1
+  tasks       clé {"companyId":"hashed"}  chunks : shard1RS=1, shard2RS=1
+  activities  clé {"companyId":"hashed"}  chunks : shard1RS=1, shard2RS=1
+  companies   non shardée : stockée sur le shard primaire de la base (shard1RS)
+
+=== 3. Répartition des documents (getShardDistribution) ===
+  users       total  131 : shard1RS=60 (46 %), shard2RS=71 (54 %)
+  projects    total   65 : shard1RS=30 (46 %), shard2RS=35 (54 %)
+  tasks       total  499 : shard1RS=240 (48 %), shard2RS=259 (52 %)
+  activities  total   65 : shard1RS=30 (46 %), shard2RS=35 (54 %)
+
+=== 4. Entreprises par shard ===
+  shard1RS (15 entreprises) : agence-boreal, agence-cobalt, agence-horizon, atelier-cobalt, atelier-horizon, atelier-nova, groupe-azur, groupe-horizon, maison-azur, maison-boreal, maison-cobalt, maison-horizon, studio-azur, studio-horizon, studio-nova
+  shard2RS (17 entreprises) : agence-azur, agence-nova, atelier-azur, atelier-boreal, collectif-azur, collectif-boreal, collectif-cobalt, collectif-horizon, collectif-nova, fumosolution, groupe-boreal, groupe-cobalt, groupe-nova, kodexa, maison-nova, studio-boreal, studio-cobalt
+
+=== 5. Routage des requêtes par mongos (explain) ===
+  tasks.find({ companyId: <kodexa>, status: "todo" }) -> SINGLE_SHARD, shards interrogés : shard2RS
+  tasks.find({ status: "todo" })                     -> SHARD_MERGE, shards interrogés : shard2RS, shard1RS
