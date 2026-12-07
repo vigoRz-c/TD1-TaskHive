@@ -2,19 +2,19 @@
 === 1. État des replica sets ===
 
 cfgRS (mandat électoral n° 1) :
-  cfg1:27019   PRIMARY    retard de réplication : 0 s
-  cfg2:27019   SECONDARY  retard de réplication : 1 s
-  cfg3:27019   SECONDARY  retard de réplication : 1 s
+  cfg1:27019   PRIMARY    en ligne   reçoit les écritures
+  cfg2:27019   SECONDARY  en ligne   copie depuis cfg1:27019
+  cfg3:27019   SECONDARY  en ligne   copie depuis cfg1:27019
 
 shard1RS (mandat électoral n° 1) :
-  s1a:27018    PRIMARY    retard de réplication : 0 s
-  s1b:27018    SECONDARY  retard de réplication : 10 s
-  s1c:27018    SECONDARY  retard de réplication : 10 s
+  s1a:27018    PRIMARY    en ligne   reçoit les écritures
+  s1b:27018    SECONDARY  en ligne   copie depuis s1a:27018
+  s1c:27018    SECONDARY  en ligne   copie depuis s1a:27018
 
-shard2RS (mandat électoral n° 2) :
-  s2a:27018    SECONDARY  retard de réplication : 0 s
-  s2b:27018    SECONDARY  retard de réplication : 0 s
-  s2c:27018    PRIMARY    retard de réplication : 0 s
+shard2RS (mandat électoral n° 3) :
+  s2a:27018    SECONDARY  en ligne   copie depuis s2b:27018
+  s2b:27018    PRIMARY    en ligne   reçoit les écritures
+  s2c:27018    SECONDARY  en ligne   copie depuis s2b:27018
 
 === 2. Les mêmes documents sur chaque membre d'un shard ===
 
@@ -31,7 +31,7 @@ shard2RS : nombre de documents par membre
   s2c:27018            71         35        259         35
 
 === 3. Une écriture se propage aux Secondary ===
-document 6b16f2afc26bce13c5df7b30 écrit via mongos (base demo_replication, shard primaire shard1RS)
-  s1a:27018    présent (après 21 ms)
-  s1b:27018    présent (après 45 ms)
-  s1c:27018    présent (après 63 ms)
+document 6b16f39df4b3d9cd4dd6746b écrit via mongos (base demo_replication, shard primaire shard2RS)
+  s2a:27018    présent (après 35 ms)
+  s2b:27018    présent (après 72 ms)
+  s2c:27018    présent (après 97 ms)

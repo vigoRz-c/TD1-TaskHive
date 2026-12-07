@@ -13,11 +13,10 @@ const COLLS = ['users', 'projects', 'tasks', 'activities'];
 print('=== 1. État des replica sets ===');
 for (const [name, hosts] of Object.entries(RS)) {
   const st = node(hosts[0]).getDB('admin').runCommand({ replSetGetStatus: 1 });
-  const primary = st.members.find((m) => m.stateStr === 'PRIMARY');
   print(`\n${name} (mandat électoral n° ${st.term}) :`);
   for (const m of st.members) {
-    const lag = primary ? (primary.optimeDate - m.optimeDate) / 1000 : '?';
-    print(`  ${m.name.padEnd(12)} ${m.stateStr.padEnd(10)} retard de réplication : ${lag} s`);
+    const source = m.syncSourceHost ? `copie depuis ${m.syncSourceHost}` : (m.stateStr === 'PRIMARY' ? 'reçoit les écritures' : '');
+    print(`  ${m.name.padEnd(12)} ${m.stateStr.padEnd(10)} ${m.health === 1 ? 'en ligne' : 'HORS LIGNE'}   ${source}`);
   }
 }
 

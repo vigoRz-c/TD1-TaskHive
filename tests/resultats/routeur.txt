@@ -1,0 +1,11 @@
+##### Test de panne d'un routeur : arrêt brutal de mongos1 #####
+19:04:39.751 PANNE : docker compose kill mongos1 (l'application passe par mongos2)
+19:04:39.858 requête 1  lecture=200 (0.009989 s)
+19:04:41.066 requête 2  lecture=200 (0.013852 s)
+19:04:42.310 requête 3  lecture=200 (0.020579 s)
+19:04:43.518 requête 4  lecture=200 (0.011491 s)
+19:04:44.735 requête 5  lecture=200 (0.011015 s)
+19:04:45.961 requête 6  lecture=200 (0.011316 s)
+19:04:47.171 requête 7  lecture=200 (0.016564 s)
+19:04:48.392 requête 8  lecture=200 (0.010081 s)
+19:04:51.908 mongos1 relancé

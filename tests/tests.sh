@@ -3,7 +3,7 @@
 # Tests de la partie II : réplication, sharding et panne d'un Primary.
 #
 #   bash tests/tests.sh               les trois tests
-#   bash tests/tests.sh panne         un seul test (replication | sharding | panne)
+#   bash tests/tests.sh panne         un seul test (replication | sharding | panne | routeur)
 #
 # À lancer depuis la racine du projet, cluster démarré (docker compose up -d --build).
 # Prérequis : bash et curl (Linux, macOS ou Git Bash sous Windows).
@@ -129,10 +129,25 @@ test_panne() {
   echo "santé de l'application : $(curl -s "$API/health")"
 }
 
+test_routeur() {
+  echo "##### Test de panne d'un routeur : arrêt brutal de mongos1 #####"
+  local token
+  token=$(curl -s -X POST "$API/api/auth/login" -H 'Content-Type: application/json' \
+    -d '{"companySlug":"kodexa","email":"loic.restout@kodexa.test","password":"demo1234"}' | sed -E 's/.*"token":"([^"]+)".*/\1/')
+  docker compose kill mongos1 >/dev/null 2>&1
+  echo "$(stamp) PANNE : docker compose kill mongos1 (l'application passe par mongos2)"
+  for i in $(seq 1 8); do
+    echo "$(stamp) requête $i  lecture=$(curl -s -m 40 -o /dev/null -w '%{http_code} (%{time_total} s)' "$API/api/tasks/mine" -H "Authorization: Bearer $token")"
+    sleep 1
+  done
+  docker compose start mongos1 >/dev/null 2>&1
+  echo "$(stamp) mongos1 relancé"
+}
+
 run() { "test_$1" 2>&1 | tee "$OUT/$1.txt"; echo; }
 
 case "${1:-tous}" in
-  replication|sharding|panne) run "$1" ;;
-  tous) run replication; run sharding; run panne ;;
-  *) echo "usage : bash tests/tests.sh [replication|sharding|panne]"; exit 1 ;;
+  replication|sharding|panne|routeur) run "$1" ;;
+  tous) run replication; run sharding; run panne; run routeur ;;
+  *) echo "usage : bash tests/tests.sh [replication|sharding|panne|routeur]"; exit 1 ;;
 esac
