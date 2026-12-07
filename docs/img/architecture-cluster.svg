@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Architecture du cluster : navigateur, application, deux routeurs mongos, replica set de configuration et deux shards répliqués">
+<title>Architecture du cluster MongoDB de TaskHive (partie II)</title>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker>
+  <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#777"/></marker>
+  <style>
+    .box{fill:#fff;stroke:#333;stroke-width:1.6}
+    .head{fill:#f2f2f2}
+    .rs{fill:#fafafa;stroke:#555;stroke-width:1.3}
+    .p{fill:#e3ecfa;stroke:#2f5597;stroke-width:1.5}
+    .s{fill:#fff;stroke:#555;stroke-width:1.2}
+    .t{font-size:13px;fill:#222}
+    .b{font-size:14px;font-weight:bold;fill:#222}
+    .sm{font-size:11.5px;fill:#555}
+    .mono{font-family:Consolas,'Courier New',monospace}
+    .flow{stroke:#222;stroke-width:1.6;fill:none}
+    .rep{stroke:#777;stroke-width:1.2;fill:none;stroke-dasharray:4 3}
+  </style>
+</defs>
+<rect width="1000" height="640" fill="#fff"/>
+
+<!-- Réseau backend -->
+<rect x="410" y="20" width="580" height="535" rx="14" fill="none" stroke="#999" stroke-dasharray="6 5"/>
+<text x="428" y="42" class="sm" font-weight="bold">réseau backend (interne : aucun accès à Internet)</text>
+
+<!-- Navigateur -->
+<rect x="20" y="255" width="150" height="110" rx="10" class="box"/>
+<path d="M30,255 h130 a10,10 0 0 1 10,10 v22 h-150 v-22 a10,10 0 0 1 10,-10 z" class="head"/>
+<text x="95" y="277" class="b" text-anchor="middle">Navigateur</text>
+<text x="95" y="312" class="t" text-anchor="middle">interface web</text>
+<text x="95" y="332" class="sm" text-anchor="middle">localhost:3000</text>
+
+<!-- App -->
+<rect x="215" y="255" width="160" height="110" rx="10" class="box"/>
+<path d="M225,255 h140 a10,10 0 0 1 10,10 v22 h-160 v-22 a10,10 0 0 1 10,-10 z" class="head"/>
+<text x="295" y="277" class="b" text-anchor="middle">Conteneur app</text>
+<text x="295" y="307" class="t" text-anchor="middle">Node.js 22, Express 5</text>
+<text x="295" y="326" class="sm" text-anchor="middle">port 3000</text>
+<text x="295" y="344" class="sm" text-anchor="middle">réseaux frontend + backend</text>
+<path d="M172,310 H211" class="flow" marker-end="url(#a)"/>
+<text x="192" y="300" class="sm" text-anchor="middle">HTTP</text>
+
+<!-- mongos -->
+<rect x="440" y="185" width="160" height="80" rx="10" class="box"/>
+<text x="520" y="212" class="b" text-anchor="middle">mongos1</text>
+<text x="520" y="232" class="t" text-anchor="middle">routeur, port 27017</text>
+<text x="520" y="251" class="sm" text-anchor="middle">publié sur 127.0.0.1</text>
+<rect x="440" y="355" width="160" height="80" rx="10" class="box"/>
+<text x="520" y="382" class="b" text-anchor="middle">mongos2</text>
+<text x="520" y="402" class="t" text-anchor="middle">routeur, port 27017</text>
+<text x="520" y="421" class="sm" text-anchor="middle">non publié</text>
+<path d="M377,295 L436,240" class="flow" marker-end="url(#a)"/>
+<path d="M377,325 L436,385" class="flow" marker-end="url(#a)"/>
+<text x="295" y="243" class="sm" text-anchor="middle"><tspan class="mono">MONGO_URI</tspan> : les 2 mongos, port 27017</text>
+
+<text x="440" y="150" class="sm">poste local : Compass / mongosh</text>
+<path d="M520,158 V181" class="flow" marker-end="url(#a)"/>
+
+<!-- Config servers -->
+<rect x="660" y="55" width="320" height="120" rx="10" class="rs"/>
+<text x="672" y="76" class="b">cfgRS : serveurs de configuration</text>
+<text x="672" y="93" class="sm">métadonnées : shards, chunks, comptes · port 27019</text>
+<rect x="672" y="103" width="92" height="52" rx="7" class="p"/><text x="718" y="124" class="b" text-anchor="middle">cfg1</text><text x="718" y="143" class="sm" text-anchor="middle">Primary</text>
+<rect x="774" y="103" width="92" height="52" rx="7" class="s"/><text x="820" y="124" class="b" text-anchor="middle">cfg2</text><text x="820" y="143" class="sm" text-anchor="middle">Secondary</text>
+<rect x="876" y="103" width="92" height="52" rx="7" class="s"/><text x="922" y="124" class="b" text-anchor="middle">cfg3</text><text x="922" y="143" class="sm" text-anchor="middle">Secondary</text>
+<path d="M764,129 H770" class="rep" marker-end="url(#g)"/><path d="M866,129 H872" class="rep" marker-end="url(#g)"/>
+
+<!-- Shard 1 -->
+<rect x="660" y="205" width="320" height="140" rx="10" class="rs"/>
+<text x="672" y="226" class="b">shard1RS : shard 1</text>
+<text x="672" y="243" class="sm">environ la moitié des entreprises · port 27018</text>
+<rect x="672" y="255" width="92" height="52" rx="7" class="p"/><text x="718" y="276" class="b" text-anchor="middle">s1a</text><text x="718" y="295" class="sm" text-anchor="middle">Primary</text>
+<rect x="774" y="255" width="92" height="52" rx="7" class="s"/><text x="820" y="276" class="b" text-anchor="middle">s1b</text><text x="820" y="295" class="sm" text-anchor="middle">Secondary</text>
+<rect x="876" y="255" width="92" height="52" rx="7" class="s"/><text x="922" y="276" class="b" text-anchor="middle">s1c</text><text x="922" y="295" class="sm" text-anchor="middle">Secondary</text>
+<path d="M764,281 H770" class="rep" marker-end="url(#g)"/><path d="M866,281 H872" class="rep" marker-end="url(#g)"/>
+<text x="672" y="330" class="sm">réplication (oplog) : 3 copies de chaque document</text>
+
+<!-- Shard 2 -->
+<rect x="660" y="375" width="320" height="140" rx="10" class="rs"/>
+<text x="672" y="396" class="b">shard2RS : shard 2</text>
+<text x="672" y="413" class="sm">l'autre moitié des entreprises · port 27018</text>
+<rect x="672" y="425" width="92" height="52" rx="7" class="p"/><text x="718" y="446" class="b" text-anchor="middle">s2a</text><text x="718" y="465" class="sm" text-anchor="middle">Primary</text>
+<rect x="774" y="425" width="92" height="52" rx="7" class="s"/><text x="820" y="446" class="b" text-anchor="middle">s2b</text><text x="820" y="465" class="sm" text-anchor="middle">Secondary</text>
+<rect x="876" y="425" width="92" height="52" rx="7" class="s"/><text x="922" y="446" class="b" text-anchor="middle">s2c</text><text x="922" y="465" class="sm" text-anchor="middle">Secondary</text>
+<path d="M764,451 H770" class="rep" marker-end="url(#g)"/><path d="M866,451 H872" class="rep" marker-end="url(#g)"/>
+<text x="672" y="500" class="sm">réplication (oplog) : 3 copies de chaque document</text>
+
+<!-- Flux mongos -> config / shards -->
+<path d="M602,200 L656,130" class="flow" marker-end="url(#a)"/>
+<path d="M602,370 C630,300 630,190 656,150" class="flow" marker-end="url(#a)"/>
+<text x="606" y="128" class="sm">27019</text>
+<path d="M602,235 L656,275" class="flow" marker-end="url(#a)"/>
+<path d="M602,250 L656,430" class="flow" marker-end="url(#a)"/>
+<path d="M602,395 L656,300" class="flow" marker-end="url(#a)"/>
+<path d="M602,410 L656,450" class="flow" marker-end="url(#a)"/>
+<text x="604" y="470" class="sm">27018</text>
+
+<!-- Conteneurs à usage unique -->
+<rect x="20" y="430" width="370" height="125" rx="10" fill="none" stroke="#999" stroke-dasharray="6 5"/>
+<text x="34" y="452" class="sm" font-weight="bold">conteneurs à usage unique (au démarrage)</text>
+<rect x="34" y="465" width="160" height="76" rx="8" class="box"/>
+<text x="114" y="487" class="b" text-anchor="middle">mongo-keyfile</text>
+<text x="114" y="507" class="sm" text-anchor="middle">génère la clé interne</text>
+<text x="114" y="524" class="sm" text-anchor="middle">(volume mongo-keyfile)</text>
+<rect x="214" y="465" width="160" height="76" rx="8" class="box"/>
+<text x="294" y="487" class="b" text-anchor="middle">mongo-init</text>
+<text x="294" y="507" class="sm" text-anchor="middle">addShard, shardCollection,</text>
+<text x="294" y="524" class="sm" text-anchor="middle">compte applicatif</text>
+<path d="M376,480 C420,470 420,300 470,268" class="rep" marker-end="url(#g)"/>
+
+<!-- Légende -->
+<rect x="420" y="575" width="18" height="12" rx="3" class="p"/><text x="444" y="586" class="sm">Primary : reçoit les écritures</text>
+<rect x="640" y="575" width="18" height="12" rx="3" class="s"/><text x="664" y="586" class="sm">Secondary : copie, élu si le Primary tombe</text>
+<path d="M420,612 H450" class="flow" marker-end="url(#a)"/><text x="458" y="616" class="sm">flux réseau (port)</text>
+<path d="M640,612 H670" class="rep" marker-end="url(#g)"/><text x="678" y="616" class="sm">réplication / configuration</text>
+</svg>
